@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#7c3aed" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <title>Status Panel — LitRPG Manager</title>
+</head>
+<body>
+  <!-- Splash on first paint -->
+  <div id="splash">
+    <div class="splash-frame">
+      <div class="splash-sparkle">✦</div>
+      <div class="splash-title">STATUS PANEL</div>
+      <div class="splash-sub">LitRPG Character Manager</div>
+    </div>
+  </div>
+
+  <!-- Toast notification system -->
+  <div id="toast-container" aria-live="polite"></div>
+
+  <!-- Level up overlay -->
+  <div id="levelup-overlay" hidden>
+    <div class="levelup-card">
+      <div class="levelup-rays"></div>
+      <div class="levelup-ding">★</div>
+      <div class="levelup-title">LEVEL UP!</div>
+      <div class="levelup-sub" id="levelup-sub"></div>
+      <div class="levelup-detail" id="levelup-detail"></div>
+      <button class="btn btn-primary" id="levelup-close">Continue</button>
+    </div>
+  </div>
+
+  <!-- Top navigation -->
+  <header class="app-header">
+    <button class="icon-btn" id="open-drawer" aria-label="Open menu">☰</button>
+    <div class="header-title">
+      <span class="header-glyph">✦</span>
+      <span id="header-name">Status Panel</span>
+    </div>
+    <button class="icon-btn" id="open-settings" aria-label="Settings">⚙</button>
+  </header>
+
+  <!-- Side drawer with character list -->
+  <aside id="drawer" class="drawer" aria-hidden="true">
+    <div class="drawer-header">
+      <div class="drawer-title">Characters</div>
+      <button class="icon-btn" id="close-drawer" aria-label="Close menu">✕</button>
+    </div>
+    <button class="btn btn-primary full" id="new-character">+ New Character</button>
+    <div class="character-list" id="character-list"></div>
+    <div class="drawer-footer">
+      <button class="btn btn-ghost full" id="export-all">⬇ Export All (JSON)</button>
+      <button class="btn btn-ghost full" id="import-all">⬆ Import JSON</button>
+      <input type="file" id="import-file" accept="application/json,.json" hidden />
+    </div>
+  </aside>
+  <div id="drawer-backdrop" class="backdrop" hidden></div>
+
+  <!-- Main content -->
+  <main id="main">
+    <!-- Empty state -->
+    <section id="empty-state" class="empty-state">
+      <div class="empty-frame">
+        <div class="empty-sparkle">✦</div>
+        <h2>Welcome, Author</h2>
+        <p>Create your first character to begin tracking their Status Panel.</p>
+        <button class="btn btn-primary" id="create-first">+ Create Character</button>
+      </div>
+    </section>
+
+    <!-- Status panel view -->
+    <section id="status-view" hidden>
+      <!-- Tab bar -->
+      <nav class="tabs" role="tablist">
+        <button class="tab active" data-tab="status" role="tab">Status</button>
+        <button class="tab" data-tab="skills" role="tab">Skills</button>
+        <button class="tab" data-tab="inventory" role="tab">Items</button>
+        <button class="tab" data-tab="titles" role="tab">Titles</button>
+        <button class="tab" data-tab="quests" role="tab">Quests</button>
+        <button class="tab" data-tab="combat" role="tab">Combat</button>
+        <button class="tab" data-tab="journal" role="tab">Journal</button>
+      </nav>
+
+      <!-- STATUS tab -->
+      <div class="tab-panel active" data-panel="status">
+        <div class="status-panel-frame">
+          <div class="panel-corner tl"></div>
+          <div class="panel-corner tr"></div>
+          <div class="panel-corner bl"></div>
+          <div class="panel-corner br"></div>
+
+          <div class="panel-header">
+            <div class="panel-header-stars">✦ ✦ ✦</div>
+            <div class="panel-header-title">STATUS</div>
+            <div class="panel-header-stars">✦ ✦ ✦</div>
+          </div>
+
+          <div class="panel-row name-row">
+            <input class="name-input" id="char-name" placeholder="Name" />
+          </div>
+          <div class="panel-row job-row">
+            <label>Job</label>
+            <input class="job-input" id="char-job" placeholder="—" />
+            <label>Lv</label>
+            <input class="job-level-input" id="char-job-level" type="number" min="0" />
+          </div>
+
+          <div class="panel-divider"></div>
+
+          <div class="level-block">
+            <div class="level-line">
+              <span class="level-label">LEVEL</span>
+              <span class="level-value" id="char-level">1</span>
+              <span class="level-hint" style="font-size:10px;color:var(--text-faint);margin-left:6px;">(via level-ups only)</span>
+            </div>
+            <div class="exp-line">
+              <span class="exp-text" id="exp-text">0 / 100 EXP</span>
+              <span class="exp-text" id="exp-remaining">100 to next</span>
+            </div>
+            <div class="bar exp-bar">
+              <div class="bar-fill exp-fill" id="exp-fill" style="width:0%"></div>
+              <div class="bar-shimmer"></div>
+            </div>
+          </div>
+
+          <div class="panel-divider"></div>
+
+          <div class="vital-block">
+            <div class="vital">
+              <div class="vital-head">
+                <span class="vital-label hp-label">HP</span>
+                <span class="vital-numbers"><span id="hp-cur">100</span> / <span id="hp-max">100</span></span>
+              </div>
+              <div class="bar hp-bar">
+                <div class="bar-fill hp-fill" id="hp-fill" style="width:100%"></div>
+              </div>
+              <div class="vital-controls">
+                <button class="mini-btn" data-vital="hp" data-delta="-10">-10</button>
+                <button class="mini-btn" data-vital="hp" data-delta="-1">-1</button>
+                <button class="mini-btn" data-vital="hp" data-delta="1">+1</button>
+                <button class="mini-btn" data-vital="hp" data-delta="10">+10</button>
+                <button class="mini-btn fill" data-vital="hp" data-full="1">Full</button>
+              </div>
+            </div>
+            <div class="vital">
+              <div class="vital-head">
+                <span class="vital-label mp-label">MP</span>
+                <span class="vital-numbers"><span id="mp-cur">50</span> / <span id="mp-max">50</span></span>
+              </div>
+              <div class="bar mp-bar">
+                <div class="bar-fill mp-fill" id="mp-fill" style="width:100%"></div>
+              </div>
+              <div class="vital-controls">
+                <button class="mini-btn" data-vital="mp" data-delta="-10">-10</button>
+                <button class="mini-btn" data-vital="mp" data-delta="-1">-1</button>
+                <button class="mini-btn" data-vital="mp" data-delta="1">+1</button>
+                <button class="mini-btn" data-vital="mp" data-delta="10">+10</button>
+                <button class="mini-btn fill" data-vital="mp" data-full="1">Full</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-divider"></div>
+
+          <div class="cp-row">
+            <span class="cp-label">COMBAT POWER</span>
+            <span class="cp-value" id="combat-power">0</span>
+          </div>
+
+          <div class="panel-divider"></div>
+
+          <div class="stats-section">
+            <div class="section-head">
+              <span class="section-title">STATS</span>
+              <button class="mini-btn primary" id="add-stat">+ Add Stat</button>
+            </div>
+            <div class="stat-list" id="stat-list"></div>
+          </div>
+        </div>
+
+        <!-- Configure section below the panel -->
+        <details class="config-section">
+          <summary>⚙ Configure Leveling & Growth</summary>
+          <div class="config-body">
+            <div class="config-row">
+              <label>EXP Curve Mode</label>
+              <select id="exp-mode">
+                <option value="fixed">Default (100 + 10n²)</option>
+                <option value="formula">Custom Formula</option>
+                <option value="table">Custom Table</option>
+              </select>
+            </div>
+            <div id="formula-config" hidden>
+              <p class="hint" style="margin-top:4px;">Formula: <strong>base × n<sup>exp</sup> + flat × n</strong> where n = current level</p>
+              <div class="config-row">
+                <label>Base EXP (level 2 cost)</label>
+                <input type="number" id="exp-base" min="1" />
+              </div>
+              <div class="config-row">
+                <label>Exponent (curve steepness)</label>
+                <input type="number" id="exp-exponent" step="0.1" min="1" />
+                <small>1.0 = linear · 1.5 = standard · 2.0 = steep</small>
+              </div>
+              <div class="config-row">
+                <label>Flat bonus per level</label>
+                <input type="number" id="exp-flat" min="0" />
+              </div>
+              <div class="config-row preview-row">
+                <span>Lv 2: <strong id="preview-2">—</strong></span>
+                <span>Lv 5: <strong id="preview-5">—</strong></span>
+                <span>Lv 10: <strong id="preview-10">—</strong></span>
+                <span>Lv 25: <strong id="preview-25">—</strong></span>
+              </div>
+            </div>
+            <div id="table-config" hidden>
+              <p class="hint">Define EXP needed to reach each level. Levels not listed use the previous defined value.</p>
+              <div id="exp-table"></div>
+              <button class="mini-btn primary" id="add-exp-row">+ Add Level Cost</button>
+            </div>
+
+            <div class="config-divider"></div>
+            <div class="config-row">
+              <label>HP growth per level</label>
+              <input type="number" id="hp-growth" />
+            </div>
+            <div class="config-row">
+              <label>MP growth per level</label>
+              <input type="number" id="mp-growth" />
+            </div>
+            <div class="config-row">
+              <label>Combat Power formula</label>
+              <input type="text" id="cp-formula" placeholder="LEVEL*10 + STR + HP/10" />
+              <small>Use stat names (uppercase), LEVEL, HP, MP, JOB_LEVEL. Math: + - * / ( )</small>
+            </div>
+            <div class="config-divider"></div>
+            <div class="config-row">
+              <label>Avatar (optional)</label>
+              <input type="file" id="avatar-input" accept="image/*" />
+              <button class="mini-btn" id="clear-avatar">Remove</button>
+            </div>
+            <div class="config-divider"></div>
+            <div class="config-row">
+              <button class="btn btn-ghost" id="duplicate-character">Duplicate Character</button>
+              <button class="btn btn-danger" id="delete-character">Delete Character</button>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <!-- SKILLS tab -->
+      <div class="tab-panel" data-panel="skills">
+        <div class="section-head">
+          <span class="section-title">SKILLS</span>
+          <button class="mini-btn primary" id="add-skill">+ Add Skill</button>
+        </div>
+        <div class="skill-list" id="skill-list"></div>
+      </div>
+
+      <!-- INVENTORY tab -->
+      <div class="tab-panel" data-panel="inventory">
+        <div class="section-head">
+          <span class="section-title">EQUIPPED</span>
+        </div>
+        <div class="equip-grid" id="equip-grid"></div>
+        <div class="section-head">
+          <span class="section-title">INVENTORY</span>
+          <button class="mini-btn primary" id="add-item">+ Add Item</button>
+        </div>
+        <div class="item-list" id="item-list"></div>
+      </div>
+
+      <!-- TITLES tab -->
+      <div class="tab-panel" data-panel="titles">
+        <div class="section-head">
+          <span class="section-title">TITLES &amp; ACHIEVEMENTS</span>
+          <button class="mini-btn primary" id="add-title">+ Add Title</button>
+        </div>
+        <div class="title-list" id="title-list"></div>
+      </div>
+
+      <!-- QUESTS tab -->
+      <div class="tab-panel" data-panel="quests">
+        <div class="section-head">
+          <span class="section-title">ACTIVE QUESTS</span>
+          <button class="mini-btn primary" id="add-quest">+ Add Quest</button>
+        </div>
+        <div class="quest-list" id="quest-list"></div>
+        <div class="section-head">
+          <span class="section-title">COMPLETED</span>
+        </div>
+        <div class="quest-list" id="quest-list-done"></div>
+      </div>
+
+      <!-- COMBAT tab -->
+      <div class="tab-panel" data-panel="combat">
+        <div class="combat-frame">
+          <div class="panel-header">
+            <div class="panel-header-stars">⚔</div>
+            <div class="panel-header-title">COMBAT LOG</div>
+            <div class="panel-header-stars">⚔</div>
+          </div>
+          <p class="hint">Enter the enemies you defeated. EXP is calculated using the formula <strong>10 × L²</strong> by default (configurable below).</p>
+
+          <div class="combat-columns-head" style="display:flex;gap:6px;padding:0 8px;margin-bottom:2px;">
+            <span style="font-size:11px;color:var(--text-faint);font-family:var(--font-mono);width:68px;text-align:center;">ENEMY LV</span>
+            <span style="font-size:11px;color:var(--text-faint);font-family:var(--font-mono);width:68px;text-align:center;">DEFEATED</span>
+          </div>
+          <div class="combat-input-list" id="combat-input-list"></div>
+          <button class="mini-btn primary" id="add-combat-row">+ Add Enemy Group</button>
+
+          <div class="combat-summary">
+            <span>Total EXP gained:</span>
+            <strong id="combat-total">0</strong>
+          </div>
+          <div class="combat-actions">
+            <button class="btn btn-primary" id="apply-combat">⚔ Apply EXP</button>
+            <button class="btn btn-ghost" id="clear-combat">Clear</button>
+          </div>
+
+          <div class="config-divider"></div>
+          <details>
+            <summary>⚙ Configure Enemy EXP Formula</summary>
+            <div class="config-body">
+              <div class="config-row">
+                <label>EXP Mode</label>
+                <select id="enemy-exp-mode">
+                  <option value="formula">Formula (e.g. 10 * L^2)</option>
+                  <option value="table">Custom Table (with interpolation)</option>
+                </select>
+              </div>
+              <div id="enemy-formula-section">
+                <div class="config-row">
+                  <label>Formula (use <strong>L</strong> for enemy level)</label>
+                  <input type="text" id="enemy-formula-input" placeholder="10 * L^2" style="font-family:var(--font-mono);" />
+                  <small>Default: <strong>10 * L^2</strong> — e.g. a Lv 5 enemy gives 250 EXP. Supports +, -, *, /, ^, ( ).</small>
+                </div>
+                <div class="config-row preview-row" id="enemy-formula-preview-row" style="font-family:var(--font-mono);font-size:12px;color:var(--exp);">
+                  Lv1: <strong id="epv-1">—</strong> &nbsp; Lv5: <strong id="epv-5">—</strong> &nbsp; Lv10: <strong id="epv-10">—</strong> &nbsp; Lv25: <strong id="epv-25">—</strong>
+                </div>
+              </div>
+              <div id="enemy-table-section" hidden>
+                <p class="hint">EXP per enemy by level. Levels between entries are linearly interpolated.</p>
+                <div id="enemy-table"></div>
+                <button class="mini-btn primary" id="add-enemy-row">+ Add Enemy Level</button>
+              </div>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <!-- JOURNAL tab -->
+      <div class="tab-panel" data-panel="journal">
+        <div class="section-head">
+          <span class="section-title">TIMELINE</span>
+          <button class="mini-btn" id="add-journal">+ Manual Entry</button>
+        </div>
+        <div class="journal-list" id="journal-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Settings modal -->
+  <div id="settings-modal" class="modal" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Settings</h3>
+        <button class="icon-btn" id="close-settings">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="config-row">
+          <label><input type="checkbox" id="setting-sound" /> Sound effects on level up</label>
+        </div>
+        <div class="config-row">
+          <label><input type="checkbox" id="setting-haptic" /> Vibration feedback (if supported)</label>
+        </div>
+        <div class="config-row">
+          <label><input type="checkbox" id="setting-autoheal" /> Auto-restore HP/MP on level up</label>
+        </div>
+        <div class="config-divider"></div>
+        <div class="config-row">
+          <button class="btn btn-ghost full" id="export-current">⬇ Export current character</button>
+        </div>
+        <div class="config-row">
+          <button class="btn btn-danger full" id="wipe-all">⚠ Erase ALL data</button>
+        </div>
+        <div class="config-divider"></div>
+        <p class="hint">Status Panel · LitRPG Character Manager · Data is stored locally on your device.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Generic prompt modal -->
+  <div id="prompt-modal" class="modal" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="prompt-title">Prompt</h3>
+        <button class="icon-btn" id="prompt-cancel">✕</button>
+      </div>
+      <div class="modal-body" id="prompt-body"></div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" id="prompt-cancel-2">Cancel</button>
+        <button class="btn btn-primary" id="prompt-ok">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
